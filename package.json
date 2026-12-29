@@ -1,0 +1,11 @@
+{
+  "name": "site-review",
+  "private": true,
+  "description": "Simple Solutions Site Review tool",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 tests/review.test.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.57.0"
+  }
+}
