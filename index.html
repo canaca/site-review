@@ -5,6 +5,7 @@
 <title>Simple Solutions Site Review</title>
 <meta name="claude:search" content="A website review tool. Load a site from an HTML file, pasted code or a live URL, switch between desktop, tablet and mobile widths, and drop numbered edit notes on the page. Each note can be copied as a section screenshot or a text brief for Claude. Looks like a preview window with a toolbar and a notes sidebar, similar to visual feedback and website annotation tools.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%23c8371e'/><circle cx='8' cy='8' r='2.4' fill='white'/></svg>">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
 <style>
 :root{color-scheme:light dark;
@@ -33,7 +34,7 @@ textarea{resize:vertical;line-height:1.45}
 :focus-visible{outline:2px solid var(--pin);outline-offset:1px}
 svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-@media (pointer:coarse){button{min-height:42px}button.icon{width:42px}input,textarea{font-size:16px}}
+@media (pointer:coarse){button{min-height:42px}button.icon{width:42px}input,textarea{font-size:16px}.pin{width:36px;height:36px;margin:-18px 0 0 -18px}}
 </style>
 </head>
 <body>
@@ -73,7 +74,7 @@ svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 #who{margin-left:auto;display:flex;align-items:center;gap:7px;color:var(--soft);font-size:13px}
 #who input{width:130px;color:var(--ink);font-size:14px}
 @media(max-width:1040px){#tools .lbl,#zoom{display:none}}
-@media(max-width:760px){#tabs h1{display:none}#tools{gap:6px;flex-wrap:wrap}#who input{width:110px}#who span{display:none}#sidebtn span{display:none}}
+@media(max-width:760px){#tabs h1{display:none}#tools{gap:6px;flex-wrap:wrap}#who input{width:110px}#who span{display:none}#sidebtn span,#keybtn span{display:none}}
 </style>
 <header>
   <div id="tabs">
@@ -92,6 +93,10 @@ svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stro
       <button data-v="mobile" title="Mobile, 390px" aria-label="Mobile"><svg class="i"><use href="#i-phone"/></svg><span class="lbl">Mobile</span></button>
     </div>
     <span id="zoom"></span>
+    <button id="prevnote" class="quiet" title="Previous note ([)">Prev</button>
+    <button id="nextnote" class="quiet" title="Next note (])">Next</button>
+    <button id="keybtn" class="quiet" title="Add a note with the keyboard (K)"><span>Keyboard note</span></button>
+    <button id="hidedone" class="quiet" aria-pressed="false" title="Hide resolved pins">Hide done</button>
     <label id="who"><span>Reviewer</span><input id="reviewer" placeholder="Your name" autocomplete="name" maxlength="60"></label>
     <button id="sidebtn" aria-controls="side"><svg class="i"><use href="#i-side"/></svg><span>Notes</span></button>
   </div>
@@ -103,7 +108,6 @@ svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 #notice{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:6px 12px;background:var(--panel);border-bottom:1px solid var(--line);font-size:13px;flex:none}
 #notice p{margin:0;flex:1 1 260px;max-width:100ch}
 #notice button{min-height:28px;font-size:13px}
-/* clip, not hidden: jumping to an anchor inside the preview must never scroll the app itself */
 #stage{flex:1;position:relative;overflow:clip;display:flex;align-items:center;justify-content:center;min-height:0}
 #view{position:relative;overflow:clip;background:#fff;flex:none}
 #view.tall{overflow:hidden auto}
@@ -112,16 +116,20 @@ svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 #canvas iframe{border:0;display:block;transform-origin:0 0;background:#fff}
 #shield{position:absolute;inset:0;cursor:crosshair}
 #pins{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.pin{position:absolute;left:0;top:0;width:28px;height:28px;min-height:0;margin:-14px 0 0 -14px;padding:0;border-radius:50%;border:2px solid #fff;background:var(--pin);color:#fff;font-size:13px;font-weight:700;box-shadow:0 2px 7px #0007;pointer-events:auto;font-variant-numeric:tabular-nums}
+.pin{position:absolute;left:0;top:0;width:28px;height:28px;min-height:0;margin:-14px 0 0 -14px;padding:0;border-radius:50%;border:2px solid #fff;background:var(--pin);color:#fff;font-size:13px;font-weight:700;box-shadow:0 2px 7px #0007;pointer-events:auto;font-variant-numeric:tabular-nums;touch-action:none}
 .pin:hover{background:#a92c16}
 .pin.done{background:var(--donebg)}
 .pin.other{opacity:.6}
+.pin.lost{outline:2px dashed #fff}
 .pin.sel{outline:3px solid var(--pin);outline-offset:2px;opacity:1;z-index:2}
 .pin.done.sel{outline-color:var(--donebg)}
 .pin.sel::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:3px solid var(--pin);animation:ping .8s ease-out 2;opacity:0;pointer-events:none}
 @keyframes ping{from{transform:scale(.8);opacity:.9}to{transform:scale(2.2);opacity:0}}
 #hl{position:absolute;left:0;top:0;border:2px solid var(--pin);background:#c8371e14;pointer-events:none;border-radius:2px}
-.shooting #pins,.shooting #hl,.shooting #pop,.shooting #toasts,.shooting #shield{visibility:hidden!important}
+#tip{position:absolute;left:0;top:0;max-width:240px;padding:7px 9px;background:var(--ink);color:var(--panel);border-radius:8px;font-size:13px;z-index:6;pointer-events:none;box-shadow:var(--shadow);white-space:pre-wrap}
+#keyplace{position:absolute;left:12px;top:12px;z-index:7;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:10px;display:grid;gap:6px;max-height:70%;overflow:auto;width:min(320px,calc(100% - 24px))}
+#keyplace p{margin:0 0 4px}
+.shooting #pins,.shooting #hl,.shooting #pop,.shooting #toasts,.shooting #shield,.shooting #tip{visibility:hidden!important}
 
 #empty{width:min(620px,100%);padding:20px;max-height:100%;overflow:auto}
 #empty h2{font-size:clamp(25px,3.4vw,33px);text-wrap:balance;line-height:1.1;margin:0 0 18px;letter-spacing:-.015em}
@@ -132,29 +140,33 @@ svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 #empty>.row{margin-top:14px}
 
 #pop{position:absolute;left:0;top:0;width:348px;max-width:calc(100% - 16px);max-height:calc(100% - 16px);overflow:auto;background:var(--panel);border-radius:10px;box-shadow:var(--shadow);border:1px solid var(--line);padding:12px;z-index:5;display:grid;gap:9px}
+#pop.sheet{left:8px;right:8px;bottom:8px;top:auto;width:auto;max-width:none;transform:none!important}
 #pop header{display:flex;align-items:center;gap:8px}
 #pop code{font-size:13px;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 .num{width:24px;height:24px;border-radius:50%;background:var(--pin);color:#fff;font-weight:700;font-size:13px;display:grid;place-items:center;flex:none;font-variant-numeric:tabular-nums}
 .done .num,.num.done{background:var(--donebg)}
 .two{display:grid;grid-template-columns:1.3fr 1fr;gap:6px}
 .two button,.acts button{padding-inline:6px;font-size:13px}
-#pop .end{display:flex;gap:6px;justify-content:space-between;align-items:center}
+#pop .end{display:flex;gap:6px;justify-content:space-between;align-items:center;flex-wrap:wrap}
 
 #side{width:348px;flex:none;background:var(--bar);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
 #side>header{padding:10px 12px;display:grid;gap:8px;border-bottom:1px solid var(--line)}
 #filters button{flex:1}
 #list{flex:1;overflow-y:auto;margin:0;padding:0;list-style:none}
-#list li{padding:12px;border-bottom:1px solid var(--line);display:grid;gap:8px;content-visibility:auto;contain-intrinsic-size:auto 190px}
+#list li{padding:8px 10px;border-bottom:1px solid var(--line);display:grid;gap:6px;content-visibility:auto;contain-intrinsic-size:auto 110px}
 #list li.sel{background:var(--panel)}
 .go{all:unset;cursor:pointer;display:flex;gap:9px;align-items:flex-start;border-radius:4px}
 .go:focus-visible{outline:2px solid var(--pin);outline-offset:2px}
-.go .txt{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.go .txt{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .done .go .txt{color:var(--soft);text-decoration:line-through}
-.go small{display:block;font-size:13px;color:var(--soft);margin-top:3px;overflow-wrap:anywhere}
+.go small{display:block;font-size:12px;color:var(--soft);margin-top:2px;overflow-wrap:anywhere}
 .acts{display:grid;gap:6px}
-.lnk{display:flex;justify-content:space-between}
+.lnk{display:flex;justify-content:space-between;align-items:center;gap:6px}
 .lnk button{min-height:26px;padding:2px 6px;font-size:13px;color:var(--soft)}
 .lnk button:hover{color:var(--ink)}
+.more{position:relative}
+.more summary{cursor:pointer;color:var(--soft);font-size:13px;list-style:none}
+.more .menu{position:absolute;right:0;bottom:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px;display:grid;gap:4px;z-index:3;box-shadow:var(--shadow)}
 #none{padding:28px 18px;color:var(--soft);margin:0;max-width:34ch}
 #side>footer{padding:10px 12px;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #side>footer button{padding-inline:4px;font-size:13px}
@@ -198,6 +210,8 @@ dialog label input,dialog label textarea{font-weight:400}
       <div id="view" hidden>
         <div id="canvas"><div id="shield" hidden></div><div id="hl" hidden></div><div id="pins"></div></div>
       </div>
+      <div id="tip" hidden></div>
+      <div id="keyplace" hidden></div>
       <section id="pop" role="dialog" aria-label="Note" hidden></section>
     </div>
   </main>
@@ -226,7 +240,7 @@ dialog label input,dialog label textarea{font-weight:400}
   </div>
   <div class="drop" data-p="file" id="drop2"><p>Drop an HTML file, plus any CSS, script or image files it uses.</p><button type="button" id="pick2">Choose files</button></div>
   <label data-p="paste">HTML code<textarea id="rawhtml" spellcheck="false" placeholder="<!DOCTYPE html>"></textarea></label>
-  <label data-p="url">Web address<input id="siteurl" inputmode="url" placeholder="https://example.com" autocomplete="off"><span class="hint">Upload the HTML file when you can. Live sites need a screen capture for screenshots, and some sites refuse to load inside another page.</span></label>
+  <label data-p="url">Web address<input id="siteurl" inputmode="url" placeholder="https://example.com" autocomplete="off"><span class="hint">Upload the HTML file when you can. If a live site cannot be copied, the page is stretched so pins can follow it, and some sites refuse to load inside another page.</span></label>
   <label data-p="paste url">Site name<input id="sitename" placeholder="Client or page name" autocomplete="off" maxlength="80"></label>
   <div class="end"><button value="no" formnovalidate>Cancel</button><button class="main" id="addgo" type="button" data-p="paste url">Add site</button></div>
 </form></dialog>
@@ -258,819 +272,6 @@ dialog label input,dialog label textarea{font-weight:400}
 }
 `}),s.appendChild(n.createTextNode(S))}i.timeEnd("clone node"),yield m==null?void 0:m(g),u!==!1&&I(g)&&(i.time("embed web font"),yield qt(g,r),i.timeEnd("embed web font")),i.time("embed node"),De(g,r);const p=a.length;let E=0;const b=()=>C(this,null,function*(){for(;;){const S=a.pop();if(!S)break;try{yield S}catch(T){r.log.warn("Failed to run task",T)}l==null||l(++E,p)}});l==null||l(E,p),yield Promise.all([...Array.from({length:4})].map(b)),i.timeEnd("embed node"),yield f==null?void 0:f(g);const w=Yt(g,r);return o&&w.insertBefore(o,w.children[0]),s&&w.insertBefore(s,w.children[0]),d&&Ne(r),yield h==null?void 0:h(w),w})}function Yt(e,t){const{width:r,height:n}=t,i=fe(r,n,e.ownerDocument),a=i.ownerDocument.createElementNS(i.namespaceURI,"foreignObject");return a.setAttributeNS(null,"x","0%"),a.setAttributeNS(null,"y","0%"),a.setAttributeNS(null,"width","100%"),a.setAttributeNS(null,"height","100%"),a.append(e),i.appendChild(a),i}function Q(e,t){return C(this,null,function*(){var s;const r=yield k(e,t),n=yield _e(r),i=de(n,r.isEnable("removeControlCharacter"));r.autoDestruct||(r.svgStyleElement=be(r.ownerDocument),r.svgDefsElement=(s=r.ownerDocument)==null?void 0:s.createElementNS(K,"defs"),r.svgStyles.clear());const a=_(i,n.ownerDocument);return yield yt(a,r)})}function Jt(e,t){return C(this,null,function*(){const r=yield k(e,t),{log:n,type:i,quality:a,dpi:s}=r,o=yield Q(r);n.time("canvas to blob");const c=yield ft(o,i,a);if(["image/png","image/jpeg"].includes(i)&&s){const u=yield mt(c.slice(0,33));let l=new Uint8Array(u);return i==="image/png"?l=ae(l,s):i==="image/jpeg"&&(l=v(l,s)),n.timeEnd("canvas to blob"),new Blob([l,c.slice(33)],{type:i})}return n.timeEnd("canvas to blob"),c})}function x(e,t){return C(this,null,function*(){const r=yield k(e,t),{log:n,quality:i,type:a,dpi:s}=r,o=yield Q(r);n.time("canvas to data url");let c=o.toDataURL(a,i);if(["image/png","image/jpeg"].includes(a)&&s&&ie&&Xe){const[u,l]=c.split(",");let d=0,m=!1;if(a==="image/png"){const w=Ve(l);w>=0?(d=Math.ceil((w+28)/3)*4,m=!0):d=33/3*4}else a==="image/jpeg"&&(d=18/3*4);const f=l.substring(0,d),h=l.substring(d),g=window.atob(f),p=new Uint8Array(g.length);for(let w=0;w<p.length;w++)p[w]=g.charCodeAt(w);const E=a==="image/png"?ae(p,s,m):v(p,s),b=window.btoa(String.fromCharCode(...E));c=[u,",",b,h].join("")}return n.timeEnd("canvas to data url"),c})}function Fe(e,t){return C(this,null,function*(){const r=yield k(e,t),{width:n,height:i,ownerDocument:a}=r,s=yield x(r),o=fe(n,i,a),c=o.ownerDocument.createElementNS(o.namespaceURI,"image");return c.setAttributeNS(null,"href",s),c.setAttributeNS(null,"height","100%"),c.setAttributeNS(null,"width","100%"),o.appendChild(c),de(o,r.isEnable("removeControlCharacter"))})}function Kt(e,t){return C(this,null,function*(){const r=yield k(e,t),{ownerDocument:n,width:i,height:a,scale:s,type:o}=r,c=o==="image/svg+xml"?yield Fe(r):yield x(r),u=_(c,n);return u.width=Math.floor(i*s),u.height=Math.floor(a*s),u.style.width=`${i}px`,u.style.height=`${a}px`,u})}function Qt(e,t){return C(this,null,function*(){return x(yield k(e,M(D({},t),{type:"image/jpeg"})))})}function Zt(e,t){return C(this,null,function*(){const r=yield k(e,t),n=yield Q(r);return n.getContext("2d").getImageData(0,0,n.width,n.height).data})}function er(e,t){return C(this,null,function*(){return x(yield k(e,M(D({},t),{type:"image/png"})))})}function tr(e,t){return C(this,null,function*(){return x(yield k(e,M(D({},t),{type:"image/webp"})))})}y.createContext=ye,y.destroyContext=Ne,y.domToBlob=Jt,y.domToCanvas=Q,y.domToDataUrl=x,y.domToForeignObjectSvg=_e,y.domToImage=Kt,y.domToJpeg=Qt,y.domToPixel=Zt,y.domToPng=er,y.domToSvg=Fe,y.domToWebp=tr,y.loadMedia=L,y.waitUntilLoad=me,Object.defineProperty(y,Symbol.toStringTag,{value:"Module"})});</script>
 
-<script>
-{
-"use strict";
-/* ---------- Setup ---------- */
-const $ = id => document.getElementById(id);
-const VIEWS = {desktop:{name:'Desktop',w:1440,shot:1.5}, tablet:{name:'Tablet',w:768,maxH:1024,shot:1.75}, mobile:{name:'Mobile',w:390,maxH:844,shot:2}};
-// Screenshot engine. Pinned version, checked by hash, with a second CDN as backup.
-const ENGINE = ['https://cdn.jsdelivr.net/npm/modern-screenshot@4.7.0/dist/index.js', 'https://unpkg.com/modern-screenshot@4.7.0/dist/index.js'];
-const ENGINE_HASH = 'sha384-5Ua3TI0kiMYH8QdNy+vc5IWS3MTa2DzQEm/uKFDQ+/biJctek9hiSP6moIm2PVog';
-const TALL = 6000;
-const uid = () => crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const h = (tag, props = {}, ...kids) => {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) k in e ? e[k] = v : e.setAttribute(k, v);
-  e.append(...kids.filter(k => k != null && k !== false));
-  return e;
-};
-const icon = n => { const t = document.createElement('template'); t.innerHTML = `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`; return t.content.firstChild; };
-
-/* ---------- Saving: IndexedDB for sites and notes, localStorage for small settings ---------- */
-const store = {
-  db: null,
-  open() {
-    return new Promise((ok, bad) => {
-      const r = indexedDB.open('simple-solutions-site-review', 1);
-      r.onupgradeneeded = () => { r.result.createObjectStore('sites', {keyPath:'id'}); r.result.createObjectStore('notes', {keyPath:'id'}); };
-      r.onsuccess = () => { this.db = r.result; ok(); };
-      r.onerror = () => bad(r.error);
-    });
-  },
-  all(name) { return new Promise((ok, bad) => { const r = this.db.transaction(name).objectStore(name).getAll(); r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); }); },
-  write(name, fn) {
-    if (!this.db) return;
-    try {
-      const t = this.db.transaction(name, 'readwrite'); fn(t.objectStore(name));
-      t.onerror = t.onabort = () => toast('Could not save. Your browser storage may be full. Export your review to keep it.');
-    } catch { toast('Could not save. Export your review to keep it.'); }
-  },
-  put(name, ...rows) { this.write(name, s => rows.forEach(r => s.put(r))); },
-  del(name, ...ids) { this.write(name, s => ids.forEach(i => s.delete(i))); }
-};
-const prefs = {siteId:null, view:'desktop', reviewer:'', side:innerWidth > 760, filter:'all'};
-try { Object.assign(prefs, JSON.parse(localStorage.getItem('ssr-prefs') || '{}')); } catch {}
-if (!VIEWS[prefs.view]) prefs.view = 'desktop';
-const savePrefs = () => { try { localStorage.setItem('ssr-prefs', JSON.stringify(prefs)); } catch {} };
-
-let sites = [], notes = [], mode = 'browse', selected = null;
-const site = () => sites.find(s => s.id === prefs.siteId);
-const mine = () => notes.filter(n => n.siteId === prefs.siteId).sort((a, b) => a.num - b.num);
-const nextNum = id => notes.reduce((m, n) => n.siteId === id ? Math.max(m, n.num) : m, 0) + 1;
-
-/* ---------- Messages ---------- */
-const toast = (msg, action, fn, ms) => {
-  const box = $('toasts');
-  const t = h('div', {className:'toast'}, h('span', {textContent:msg}), action && h('button', {textContent:action, onclick() { t.remove(); fn(); }}));
-  while (box.children.length > 2) box.firstChild.remove();
-  box.append(t);
-  try { box.hidePopover(); } catch {} try { box.showPopover(); } catch {}
-  setTimeout(() => t.remove(), ms || (action ? 9000 : 3200));
-};
-const ask = (title, text, yes) => new Promise(done => {
-  const d = $('ask'); d.querySelector('h2').textContent = title; d.querySelector('p').textContent = text;
-  d.querySelector('.main').textContent = yes; d.returnValue = 'no';
-  d.onclose = () => done(d.returnValue === 'ok'); d.showModal();
-});
-
-/* ---------- The preview frame ---------- */
-let video = null, frame = null, doc = null, win = null, scale = 1, frameW = 1440, frameH = 900, cross = false, stream = null, frameBlocked = false;
-const found = new Map(); // note id -> element in the page
-
-const cleanUrl = u => { u = String(u || '').trim(); if (!u) return ''; if (!/^[a-z][\w+.-]*:/i.test(u)) u = 'https://' + u; try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
-const withBase = s => {
-  if (!s.base || /<base\s[^>]*href/i.test(s.html)) return s.html;
-  const tag = `<base href="${s.base.replace(/"/g, '%22')}">`;
-  const at = s.html.match(/<head(\s[^>]*)?>/i) || s.html.match(/<html(\s[^>]*)?>/i) || s.html.match(/<!doctype[^>]*>/i);
-  return at ? s.html.slice(0, at.index + at[0].length) + tag + s.html.slice(at.index + at[0].length) : tag + s.html;
-};
-const relatives = s => s.kind === 'html' && !s.base && !/<base\s[^>]*href/i.test(s.html)
-  ? (s.html.match(/<(?:img|script|source|video)\b[^>]*?\ssrc=["']?(?![a-z][\w+.-]*:|\/\/|#|["'\s>])[^"'\s>]+|<link\b[^>]*?\shref=["']?(?![a-z][\w+.-]*:|\/\/|#|["'\s>])[^"'\s>]+/gi) || []).length : 0;
-
-const loadSite = () => {
-  closePop(true); frame?.remove(); found.clear();
-  frame = doc = win = null; cross = false; frameBlocked = false; $('hl').hidden = true; selected = null;
-  const s = site();
-  $('empty').hidden = !!s; $('view').hidden = !s;
-  if (s) {
-    const f = frame = h('iframe', {title:'Preview of ' + s.name});
-    let loads = 0;
-    if (s.kind === 'html') {
-      // Same origin so notes and screenshots can read the page. It cannot navigate this app away.
-      f.setAttribute('sandbox', 'allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals');
-      f.srcdoc = withBase(s);
-      f.onload = () => {
-        if (f !== frame) return;
-        let ok = false; try { ok = f.contentDocument.URL === 'about:srcdoc'; } catch {}
-        if (ok) attach(); else if (++loads < 3) { toast('That link left the page, so the preview was reloaded.'); f.srcdoc = withBase(s) + ' '; }
-      };
-    } else {
-      cross = true; f.src = s.url; f.referrerPolicy = 'no-referrer-when-downgrade';
-      f.onload = () => { if (f !== frame) return; try { if (/^http/.test(f.contentWindow.location.href)) { cross = false; attach(); } } catch { cross = true; } notice(); setMode(mode); };
-    }
-    $('canvas').prepend(f);
-  }
-  layout(); setMode(mode); drawTabs(); drawList(); notice();
-};
-
-const layout = () => {
-  const s = site(); if (!s || !frame) { $('zoom').textContent = ''; return; }
-  const v = VIEWS[prefs.view], st = $('stage'), pad = prefs.view === 'desktop' ? 0 : 16;
-  const aw = st.clientWidth - pad * 2, ah = st.clientHeight - pad * 2;
-  if (aw < 40 || ah < 40) return;
-  scale = Math.min(1, aw / v.w); frameW = v.w;
-  frameH = Math.round(Math.min(v.maxH || 1e9, ah / scale));
-  const tall = cross && s.tall, inner = tall ? TALL : frameH, view = $('view'), c = $('canvas');
-  view.className = (tall ? 'tall ' : '') + (pad || aw > v.w ? 'framed' : '');
-  view.style.width = v.w * scale + 'px'; view.style.height = frameH * scale + 'px';
-  c.style.width = v.w * scale + 'px'; c.style.height = inner * scale + 'px';
-  Object.assign(frame.style, {width:v.w + 'px', height:inner + 'px', transform:`scale(${scale})`});
-  $('zoom').textContent = `${v.w}px at ${Math.round(scale * 100)}%`;
-  for (const b of $('views').children) b.setAttribute('aria-pressed', b.dataset.v === prefs.view);
-};
-
-const attach = () => {
-  let d; try { d = frame?.contentDocument; } catch { return; }
-  if (!d?.body || d === doc) return;
-  doc = d; win = frame.contentWindow; found.clear();
-  const st = doc.createElement('style'); st.id = 'ssr-style'; doc.head?.append(st);
-  setMode(mode);
-  // Links: jump inside the page, open real links in a new tab, ignore the rest.
-  win.addEventListener('click', e => {
-    const a = e.target.closest?.('a[href],area[href]');
-    if (!a || e.defaultPrevented || mode === 'note') return;
-    const raw = a.getAttribute('href').trim();
-    if (/^(javascript|mailto|tel|sms):/i.test(raw)) { if (!/^j/i.test(raw)) e.preventDefault(); return; }
-    e.preventDefault();
-    if (raw.startsWith('#')) { let id = raw.slice(1); try { id = decodeURIComponent(id); } catch {} const t = id && (doc.getElementById(id) || doc.getElementsByName(id)[0]); t ? t.scrollIntoView() : (!id || id === 'top') && win.scrollTo({top:0}); return; }
-    const s = site(), abs = /^(https?:)?\/\//i.test(raw) || s?.base || s?.url;
-    if (abs) window.open(a.href, '_blank', 'noopener'); else toast('That link goes to another page. Add that page as its own site to review it.');
-  });
-  win.addEventListener('submit', e => { if (!e.defaultPrevented) { e.preventDefault(); toast('Forms do not send from the preview.'); } });
-  // Add Note mode: the page still scrolls, but clicks place pins.
-  let down = null;
-  const eat = e => { if (mode === 'note') { e.preventDefault(); e.stopImmediatePropagation(); } };
-  for (const t of ['click', 'dblclick', 'auxclick', 'mousedown', 'mouseup', 'submit', 'contextmenu']) win.addEventListener(t, eat, true);
-  win.addEventListener('pointerdown', e => { if (mode === 'note') { e.stopImmediatePropagation(); down = e.button ? null : [e.clientX, e.clientY]; } }, true);
-  win.addEventListener('pointercancel', () => down = null, true);
-  win.addEventListener('pointerup', e => {
-    if (mode !== 'note') return;
-    e.stopImmediatePropagation();
-    if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 8) placeAt(e.clientX, e.clientY);
-    down = null;
-  }, true);
-  win.addEventListener('pointermove', e => { if (mode === 'note' && e.pointerType !== 'touch') hover = elAt(e.clientX, e.clientY); }, {capture:true, passive:true});
-  doc.addEventListener('pointerleave', () => hover = null);
-  win.addEventListener('pointerdown', () => { if (mode === 'browse') closePop(); });
-  win.addEventListener('keydown', keys);
-};
-
-const elAt = (x, y) => { let e = doc?.elementFromPoint(x, y) || doc?.body; const svg = e?.closest?.('svg'); return svg ? (svg.parentElement?.closest('svg') || svg) : e; };
-let hover = null;
-
-const setMode = m => {
-  mode = m; hover = null;
-  for (const b of $('modes').children) b.setAttribute('aria-pressed', b.dataset.m === m);
-  $('shield').hidden = !(m === 'note' && !doc && site());
-  const st = doc?.getElementById('ssr-style');
-  if (st) st.textContent = m === 'note' ? '*{cursor:crosshair!important}iframe,embed,object{pointer-events:none!important}' : '';
-};
-const setView = v => { prefs.view = v; savePrefs(); layout(); };
-
-/* ---------- Describing and finding elements ---------- */
-const STATE = /^(is-|has-|js-)|active|open|visible|show|hidden|in-?view|animat|hover|focus|current|selected|loaded|reveal|scrolled/i;
-const cssPath = el => {
-  if (!el?.tagName) return '';
-  const esc = s => win.CSS.escape(s), only = q => { try { return doc.querySelectorAll(q).length === 1; } catch { return false; } };
-  let path = '';
-  for (let e = el; e && e !== doc.documentElement; e = e.parentElement) {
-    const tag = e.localName;
-    if (tag === 'body') { path = path ? 'body > ' + path : 'body'; break; }
-    if (e.id && !/\d{4,}|^[:_]/.test(e.id) && only('#' + esc(e.id))) { path = '#' + esc(e.id) + (path ? ' > ' + path : ''); break; }
-    let part = esc(tag) + [...e.classList].filter(c => /^[a-z][\w-]*$/i.test(c) && !STATE.test(c)).slice(0, 2).map(c => '.' + esc(c)).join('');
-    const sibs = [...(e.parentElement?.children || [])];
-    if (sibs.filter(s => s.matches(part)).length > 1) part += `:nth-of-type(${sibs.filter(s => s.localName === tag).indexOf(e) + 1})`;
-    path = part + (path ? ' > ' + path : '');
-    if (only(path)) { const up = e.parentElement?.closest('[id]'); if (up && up !== doc.body && !/\d{4,}|^[:_]/.test(up.id) && only('#' + esc(up.id))) path = '#' + esc(up.id) + ' ' + path; break; }
-  }
-  return path;
-};
-const words = (el, max = 90) => { const t = (el?.innerText || el?.getAttribute?.('alt') || el?.getAttribute?.('aria-label') || el?.getAttribute?.('placeholder') || el?.querySelector?.('[alt]')?.alt || '').replace(/\s+/g, ' ').trim(); return t.length > max ? t.slice(0, max - 1).trimEnd() + '…' : t; };
-const headingFor = el => {
-  for (let e = el; e && e !== doc.body; e = e.parentElement) { const t = [...e.querySelectorAll('h1,h2,h3')].find(x => x !== el); if (t) return words(t, 80); }
-  return '';
-};
-const locate = n => {
-  let el = found.get(n.id);
-  if (el?.isConnected && el.ownerDocument === doc) return el;
-  if (!doc || !n.sel) return null;
-  if (el === null) return null;
-  try { el = doc.querySelector(n.sel); } catch { el = null; }
-  // After a new version is uploaded, trust matching text over position.
-  if (n.snippet && (!el || words(el) !== n.snippet)) {
-    const same = [...doc.getElementsByTagName(n.tag)].filter(e => words(e) === n.snippet);
-    if (same.length === 1 || (!el && same.length)) el = same[0];
-  }
-  found.set(n.id, el || null);
-  if (!el) setTimeout(() => found.get(n.id) === null && found.delete(n.id), 1500);
-  return el;
-};
-// Where a note sits, in unscaled pixels from the top left of the visible page (or of the canvas for live URLs).
-const spot = n => {
-  if (!doc) return {x:n.px * frameW, y:n.py};
-  const el = locate(n);
-  if (el) {
-    const r = el.getBoundingClientRect();
-    if (!r.width && !r.height) return {x:0, y:0, hidden:true, el};
-    return {x:r.left + n.fx * r.width, y:r.top + n.fy * r.height, el, r};
-  }
-  return {x:n.px * frameW, y:n.py - win.scrollY};
-};
-
-/* ---------- Placing notes ---------- */
-const newNote = extra => ({id:uid(), siteId:prefs.siteId, num:nextNum(prefs.siteId), text:'', status:'open', reviewer:prefs.reviewer, viewport:prefs.view, width:frameW, height:frameH, sel:'', tag:'', snippet:'', section:'', fx:0, fy:0, px:0, py:0, tall:false, createdAt:new Date().toISOString(), updatedAt:new Date().toISOString(), ...extra});
-const placeAt = (x, y) => {
-  if (!closePop()) return;
-  const el = elAt(x, y), r = el.getBoundingClientRect();
-  const n = newNote({sel:cssPath(el), tag:el.localName, snippet:words(el), section:headingFor(el),
-    fx:r.width ? (x - r.left) / r.width : 0, fy:r.height ? (y - r.top) / r.height : 0, px:x / frameW, py:y + win.scrollY});
-  found.set(n.id, el); openPop(n, true);
-};
-$('shield').onclick = e => {
-  if (!closePop()) return;
-  const r = $('canvas').getBoundingClientRect();
-  openPop(newNote({px:(e.clientX - r.left) / r.width, py:(e.clientY - r.top) / scale, tall:!!site().tall}), true);
-};
-
-/* ---------- Note popover ---------- */
-let pop = null; // {note, isNew, text, status}
-const openPop = (n, isNew) => {
-  if (pop && !closePop()) return;
-  pop = {note:n, isNew}; selected = n.id;
-  if (innerWidth <= 760) prefs.side = false; // room to type on a phone
-  const text = h('textarea', {id:'poptext', rows:4, value:n.text, placeholder:'What should change here?'});
-  text.setAttribute('aria-label', 'Requested edit');
-  const name = !prefs.reviewer && isNew ? h('input', {id:'popname', placeholder:'Your name', oninput() { prefs.reviewer = $('reviewer').value = this.value; savePrefs(); }}) : null;
-  name?.setAttribute('aria-label', 'Your name');
-  const status = h('div', {className:'seg'}, ...['open', 'done'].map(k => { const b = h('button', {textContent:k === 'open' ? 'Open' : 'Done', onclick() { pop.status = k; for (const x of status.children) x.setAttribute('aria-pressed', x === b); }}); b.setAttribute('aria-pressed', n.status === k); return b; }));
-  pop.status = n.status; pop.text = text;
-  const act = fn => async e => { const b = e.currentTarget; const saved = commit(); if (saved) await busy(b, () => fn(saved)); };
-  $('pop').replaceChildren(
-    h('header', {}, h('span', {className:'num' + (n.status === 'done' ? ' done' : ''), textContent:n.num}), h('code', {textContent:n.sel || 'Spot on live page', title:n.sel}), Object.assign(h('button', {className:'quiet icon', onclick:() => closePop()}, icon('x')), {title:'Close', ariaLabel:'Close'})),
-    text, ...(name ? [name] : []),
-    h('div', {className:'end'}, status, h('div', {className:'row'}, h('button', {id:'popdrop', className:'quiet danger', textContent:isNew ? 'Discard' : 'Delete', onclick() { const saved = !pop.isNew; closePop(false, true); if (saved) removeNote(n); }}), h('button', {textContent:'Save', onclick() { if (commit()) closePop(false, true); }}))),
-    h('div', {className:'acts'},
-      h('button', {className:'main', onclick:act(x => shoot(x, 'copy'))}, icon('cam'), 'Screenshot & Copy'),
-      h('div', {className:'two'}, h('button', {onclick:act(copyNote)}, icon('copy'), 'Copy Text for Claude'), h('button', {onclick:act(x => shoot(x, 'save'))}, icon('down'), 'Download PNG'))));
-  text.onkeydown = e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); if (commit()) closePop(false, true); } };
-  $('pop').hidden = false; $('pop').scrollTop = 0; tick(true); drawList(); (isNew || !n.text) && text.focus({preventScroll:true});
-};
-// Saves what is in the popover. Returns the note, or null if there is no text yet.
-const commit = () => {
-  if (!pop) return null;
-  const n = pop.note, t = pop.text.value.trim();
-  if (!t) { pop.text.focus(); toast('Type the edit you want first.'); return null; }
-  if (pop.isNew || t !== n.text || pop.status !== n.status) {
-    Object.assign(n, {text:t, status:pop.status, updatedAt:new Date().toISOString()});
-    if (pop.isNew) { n.reviewer = prefs.reviewer.trim(); notes.push(n); pop.isNew = false; $('popdrop').textContent = 'Delete'; }
-    store.put('notes', n); drawList(); drawTabs();
-  }
-  return n;
-};
-// Clicking away keeps typed text. Always true unless something needs attention.
-const closePop = (quiet, discard) => {
-  if (!pop) return true;
-  if (!discard && pop.text.value.trim()) commit();
-  pop = null; $('pop').hidden = true; if (!quiet) drawList();
-  return true;
-};
-const removeNote = n => {
-  notes = notes.filter(x => x !== n); store.del('notes', n.id); if (selected === n.id) selected = null; drawList(); drawTabs();
-  toast(`Deleted note ${n.num}.`, 'Undo', () => { notes.push(n); store.put('notes', n); drawList(); drawTabs(); });
-};
-
-/* ---------- Keep pins in place (runs every frame, writes only on change) ---------- */
-const pinEls = new Map();
-const tick = once => {
-  if (!once) requestAnimationFrame(() => tick());
-  if (site()?.kind === 'html' && frame && !doc) { try { const d = frame.contentDocument; if (d?.URL === 'about:srcdoc' && d.readyState !== 'loading') attach(); } catch {} }
-  const list = frame ? mine() : []; if (pop?.isNew) list.push(pop.note);
-  const live = new Set();
-  for (const n of list) {
-    let s; try { s = spot(n); } catch { continue; }
-    if (s.hidden || (cross && !!n.tall !== !!site().tall)) continue;
-    live.add(n.id);
-    let p = pinEls.get(n.id);
-    if (!p) { p = h('button', {className:'pin', onclick:() => { const x = notes.find(y => y.id === n.id); if (x) openPop(x); }}); pinEls.set(n.id, p); $('pins').append(p); }
-    const cls = 'pin' + (n.status === 'done' ? ' done' : '') + (n.viewport !== prefs.view ? ' other' : '') + (selected === n.id ? ' sel' : '');
-    if (p.className !== cls) p.className = cls;
-    if (p.textContent !== String(n.num)) { p.textContent = n.num; p.setAttribute('aria-label', 'Note ' + n.num); }
-    const at = `translate(${(s.x * scale).toFixed(1)}px,${(s.y * scale).toFixed(1)}px)`;
-    if (p.style.translate !== at && p._at !== at) { p.style.transform = at; p._at = at; }
-    if (pop?.note === n) placePop(s);
-  }
-  for (const [id, p] of pinEls) if (!live.has(id)) { p.remove(); pinEls.delete(id); }
-  const hl = $('hl'), r = mode === 'note' && !pop && hover?.isConnected && hover.getBoundingClientRect();
-  hl.hidden = !r;
-  if (r) Object.assign(hl.style, {transform:`translate(${r.left * scale}px,${r.top * scale}px)`, width:r.width * scale + 'px', height:r.height * scale + 'px'});
-};
-const placePop = s => {
-  const p = $('pop'), st = $('stage').getBoundingClientRect(), c = $('canvas').getBoundingClientRect();
-  const x = c.left - st.left + s.x * scale, y = c.top - st.top + s.y * scale, w = p.offsetWidth, H = p.offsetHeight;
-  let left = x + 24; if (left + w > st.width - 8) left = x - w - 24;
-  left = clamp(left, 8, Math.max(8, st.width - w - 8));
-  let top = y - 30;
-  if (left < x + 16 && left + w > x - 16) top = y + 24 + H < st.height ? y + 24 : y - H - 24; // no room beside the pin
-  const at = `translate(${Math.round(left)}px,${Math.round(clamp(top, 8, Math.max(8, st.height - H - 8)))}px)`;
-  if (p._at !== at) { p.style.transform = at; p._at = at; }
-};
-// Bring a note into view: right width, right scroll.
-const reveal = async n => {
-  let moved = false;
-  if (prefs.view !== n.viewport) { setView(n.viewport); moved = true; await sleep(350); }
-  const s = site();
-  if (cross) {
-    if (!!s.tall !== !!n.tall) { s.tall = n.tall; store.put('sites', s); layout(); notice(); moved = true; await sleep(300); }
-    if (n.tall) $('view').scrollTo({top:n.py * scale - $('view').clientHeight / 2, behavior:'instant'});
-    return moved;
-  }
-  if (!doc) { for (let i = 0; i < 50 && !doc; i++) await sleep(100); if (!doc) throw Error('The page is still loading. Try again in a moment.'); }
-  let p = spot(n);
-  if (p.hidden) return moved;
-  if (p.y < 60 || p.y > win.innerHeight - 60 || p.x < 0 || p.x > frameW) {
-    p.el?.scrollIntoView({block:'nearest', inline:'nearest', behavior:'instant'}); p = spot(n);
-    win.scrollBy({top:p.y - win.innerHeight / 2, behavior:'instant'}); moved = true;
-  }
-  return moved;
-};
-const pick = async n => {
-  closePop(true); selected = null; tick(true); selected = n.id; drawList();
-  try { await reveal(n); if (doc && spot(n).hidden) toast('That part of the page is hidden right now. Open it in Browse mode to see the pin.'); } catch (e) { toast(e.message); }
-};
-
-/* ---------- Sidebar ---------- */
-const when = d => new Date(d).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
-const busy = async (b, fn) => { b.disabled = true; try { return await fn(); } finally { b.disabled = false; } };
-const drawList = () => {
-  const all = mine(), open = all.filter(n => n.status === 'open'), done = all.filter(n => n.status === 'done');
-  const shown = {all, open, done}[prefs.filter] || all;
-  $('filters').replaceChildren(...[['all', 'All', all], ['open', 'Open', open], ['done', 'Done', done]].map(([k, t, a]) => { const b = h('button', {textContent:`${t} ${a.length}`, onclick() { prefs.filter = k; savePrefs(); drawList(); }}); b.setAttribute('aria-pressed', prefs.filter === k); return b; }));
-  $('copyall').disabled = !open.length; $('export').disabled = !sites.length;
-  $('side').hidden = !prefs.side; $('sidebtn').setAttribute('aria-expanded', prefs.side);
-  const top = $('list').scrollTop;
-  $('list').replaceChildren(...(shown.length ? shown.map(n => h('li', {className:(n.status === 'done' ? 'done ' : '') + (selected === n.id ? 'sel' : ''), id:'n-' + n.id},
-    h('button', {className:'go', onclick:() => pick(n)}, h('span', {className:'num', textContent:n.num}), h('span', {}, h('span', {className:'txt', textContent:n.text}), h('small', {textContent:[n.reviewer || 'No name', VIEWS[n.viewport].name, when(n.createdAt)].join(', ')}), h('small', {textContent:n.snippet ? `<${n.tag}> ${n.snippet.slice(0, 48)}` : n.sel || 'Spot on live page'}))),
-    h('div', {className:'acts'}, h('button', {className:'main', onclick(e) { closePop(); busy(e.currentTarget, () => shoot(n, 'copy')); }}, icon('cam'), 'Screenshot & Copy'),
-      h('div', {className:'two'}, h('button', {onclick:() => copyNote(n)}, icon('copy'), 'Copy Text for Claude'), h('button', {onclick(e) { closePop(); busy(e.currentTarget, () => shoot(n, 'save')); }}, icon('down'), 'Download PNG'))),
-    h('div', {className:'lnk'}, h('button', {className:'quiet', textContent:n.status === 'open' ? 'Mark done' : 'Reopen', onclick() { closePop(); n.status = n.status === 'open' ? 'done' : 'open'; n.updatedAt = new Date().toISOString(); store.put('notes', n); drawList(); drawTabs(); }}),
-      h('span', {}, h('button', {className:'quiet', textContent:'Edit', async onclick() { await pick(n); openPop(n); pop?.text.focus(); }}), h('button', {className:'quiet', textContent:'Delete', onclick() { closePop(false, pop?.note === n); removeNote(n); }}))))
-  ) : [h('p', {id:'none', textContent:!site() ? 'Notes show up here once you add a site.' : all.length ? `No ${prefs.filter} notes.` : 'No notes yet. Pick Add Note, then click any spot on the site.'})]));
-  $('list').scrollTop = top;
-  if (selected) $('n-' + selected)?.scrollIntoView({block:'nearest'});
-};
-const drawTabs = () => {
-  $('tablist').replaceChildren(...sites.map(s => {
-    const on = s.id === prefs.siteId, c = notes.filter(n => n.siteId === s.id && n.status === 'open').length;
-    const b = h('button', {title:s.name, onclick() { if (!on) { prefs.siteId = s.id; savePrefs(); loadSite(); } }}, h('span', {textContent:s.name}), c ? h('b', {textContent:c, title:c + ' open'}) : null);
-    if (on) b.setAttribute('aria-current', 'page');
-    const g = on && h('button', {className:'icon', title:'Site settings', onclick:openSettings}, icon('gear')); if (g) g.setAttribute('aria-label', 'Site settings');
-    return h('div', {className:'tab' + (on ? ' on' : '')}, b, g);
-  }));
-  $('tablist').querySelector('.on')?.scrollIntoView({block:'nearest', inline:'nearest'});
-};
-const notice = () => {
-  const s = site(), box = $('notice'), kids = [];
-  const say = t => kids.push(h('p', {textContent:t})), btn = (t, f) => kids.push(h('button', {textContent:t, onclick:f}));
-  if (s && frameBlocked) { say('This live URL is blocked here. Open the site in a new tab, or upload its HTML file.'); btn('Upload HTML instead', () => openAdd('file')); btn('Open in new tab', () => window.open(s.url, '_blank', 'noopener')); }
-  else if (s && cross) {
-    say('Live URL. Upload the HTML file for instant section screenshots. ' + (s.tall ? 'The page is stretched, so pins stay put as you scroll.' : 'Pins mark the screen, not the page, so they stay still when you scroll.'));
-    btn(s.tall ? 'Use normal height' : 'Stretch page to hold pins', () => { closePop(); s.tall = !s.tall; store.put('sites', s); layout(); notice(); });
-    btn('Open in new tab', () => window.open(s.url, '_blank', 'noopener'));
-  } else if (s && relatives(s)) { const c = relatives(s); say(`${c} ${c === 1 ? 'file' : 'files'} this page uses did not come with it, so some images or styles may be missing.`); btn('Fix', openSettings); }
-  if (stream) btn('Stop screen sharing', stopStream);
-  box.hidden = !kids.length; box.replaceChildren(...kids);
-};
-
-/* ---------- Text briefs ---------- */
-const brief = (n, head) => {
-  const s = sites.find(x => x.id === n.siteId), L = [head || `Website edit request (note ${n.num})`, ''];
-  L.push(`Site: ${s.name}${s.url ? ` (${s.url})` : s.file ? ` (${s.file})` : ''}`, `Viewport: ${VIEWS[n.viewport].name}, ${n.width}px wide`);
-  if (n.sel) L.push(`Element: ${n.sel}`, `Element text: ${n.snippet ? `<${n.tag}> "${n.snippet}"` : `<${n.tag}>`}`);
-  else L.push(`Element: not readable on a live URL. Spot is ${Math.round(n.px * 100)}% across and ${Math.round(n.py)}px down${n.tall ? ' the page' : ' the visible screen'}.`);
-  if (n.section && n.section !== n.snippet) L.push(`Section heading: "${n.section}"`);
-  L.push(`Reviewer: ${n.reviewer || 'Not given'}`, `Requested change: ${n.text}`);
-  return L.join('\n');
-};
-const copyText = async (t, msg) => {
-  let ok = false;
-  try { await navigator.clipboard.writeText(t); ok = true; } catch {
-    const a = h('textarea', {value:t, style:'position:fixed;opacity:0'}); document.body.append(a); a.select(); try { ok = document.execCommand('copy'); } catch {} a.remove();
-  }
-  toast(ok ? msg : 'Your browser blocked copying. Allow clipboard access and try again.');
-};
-const copyNote = n => copyText(brief(n), 'Copied text for Claude!');
-$('copyall').onclick = () => {
-  closePop(); const a = mine().filter(n => n.status === 'open'); if (!a.length) return;
-  copyText(`Please make these ${a.length === 1 ? 'edits' : a.length + ' edits'} to "${site().name}". Change only what each note asks for and leave the rest as it is.\n\n` + a.map(n => brief(n, `Edit ${n.num}`).replace('\n\n', '\n')).join('\n\n'), `Copied ${a.length} open ${a.length === 1 ? 'note' : 'notes'}!`);
-};
-
-/* ---------- Screenshots ---------- */
-let engine = null;
-const loadEngine = () => engine ||= (async () => {
-  for (const src of ENGINE) {
-    const ok = await new Promise(r => { const s = h('script', {src, integrity:ENGINE_HASH, crossOrigin:'anonymous'}); s.onload = () => r(!!window.modernScreenshot); s.onerror = () => r(false); document.head.append(s); });
-    if (ok) return window.modernScreenshot;
-  }
-  document.head.append(h('script', {textContent:$('engine').textContent}));
-  if (window.modernScreenshot) return window.modernScreenshot;
-  engine = null; throw Error('The screenshot tool could not load.');
-})();
-
-// Pick the section around the pin: a full-width band, never the whole page.
-const cropFor = (el, y, docH, vh) => {
-  const MAX = clamp(vh * 1.1, 760, 1100), MIN = 300, sy = win.scrollY, W = doc.documentElement.clientWidth;
-  let best = null;
-  for (let e = el; e && e !== doc.body && e !== doc.documentElement; e = e.parentElement) {
-    const r = e.getBoundingClientRect(); if (r.width < W * .6 && !e.matches('section,header,footer,article')) continue;
-    if (r.height < 40) continue;
-    if (r.height <= MAX) { best = r; if (e.matches('section,footer,[role=region]') && r.height >= MIN) break; }
-    else { if (!best) { const t = r.top + sy, b = r.bottom + sy, top = clamp(y - MAX / 2, t, b - MAX); return {y:clamp(top, 0, Math.max(0, docH - MAX)), h:Math.min(MAX, docH)}; } break; }
-  }
-  let top = best ? best.top + sy : y - 350, H = best ? best.height : 700;
-  if (H < MIN) { top -= (420 - H) / 2; H = 420; }
-  H = Math.min(H, docH); top = clamp(top, 0, docH - H);
-  if (y < top + 24) { const d = Math.min(top, top + 24 - y); top -= d; H += d; }
-  if (y > top + H - 24) H = Math.min(docH - top, y - top + 24);
-  return {y:Math.floor(top), h:Math.ceil(H)};
-};
-// Font files from linked stylesheets (Google Fonts and similar) are unreadable to scripts, so copy the ones this page needs.
-const readyFonts = async () => {
-  if (doc.getElementById('ssr-fonts')) return;
-  const bad = [...doc.styleSheets].filter(s => { try { s.cssRules; return false; } catch { return s.href; } });
-  if (!bad.length) return;
-  const codes = new Set([...(doc.body.textContent || '')].map(c => c.codePointAt(0)).filter(c => c > 32));
-  const used = r => { const m = r.match(/unicode-range:\s*([^;}]+)/i); if (!m) return true; const ranges = m[1].split(',').map(x => { let [a, b] = x.trim().replace(/^u\+/i, '').split('-'); if (a.includes('?')) { b = a.replace(/\?/g, 'f'); a = a.replace(/\?/g, '0'); } return [parseInt(a, 16), parseInt(b || a, 16)]; }); return [...codes].some(c => ranges.some(([a, b]) => c >= a && c <= b)); };
-  const css = (await Promise.all(bad.map(async s => { try { const t = await (await fetch(s.href, {signal:AbortSignal.timeout(6000)})).text(); return (t.match(/@font-face\s*{[^}]*}/gi) || []).filter(used).map(f => f.replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/g, (m, q, u) => /^data:/.test(u) ? m : `url("${new URL(u, s.href).href}")`)).join('\n'); } catch { return ''; } }))).join('\n');
-  const st = doc.createElement('style'); st.id = 'ssr-fonts'; st.textContent = css; doc.head.append(st);
-};
-const GRAY = (() => { const c = h('canvas', {width:2, height:2}), g = c.getContext('2d'); g.fillStyle = '#d4d0ca'; g.fillRect(0, 0, 2, 2); return c.toDataURL(); })();
-
-const captureDom = async n => {
-  const lib = await loadEngine(), root = doc.documentElement;
-  const moved = await reveal(n); await sleep(moved ? 750 : 30);
-  await Promise.race([Promise.all([readyFonts(), doc.fonts?.ready]), sleep(7000)]);
-  // Let fade-ins and slide-ins finish.
-  const moving = (doc.getAnimations?.() || []).filter(a => a.playState === 'running' && a.effect?.getComputedTiming().endTime < 3000);
-  if (moving.length) await Promise.race([Promise.allSettled(moving.map(a => a.finished)), sleep(1500)]);
-  let s = spot(n);
-  if (s.hidden) throw Error('That part of the page is hidden right now. Open it in Browse mode, then try again.');
-  const W = root.clientWidth, sy = win.scrollY, vh = win.innerHeight, docH = Math.max(root.scrollHeight, doc.body.scrollHeight);
-  const css = e => win.getComputedStyle(e);
-  // A pin on a fixed or stuck bar is captured where it sits now. Other floating bars are left out so they don't cover the section.
-  let float = null, inner = false;
-  for (let e = s.el; e && e !== root; e = e.parentElement) {
-    const c = css(e); if (/fixed|sticky/.test(c.position)) float = e;
-    if (e !== doc.body && (e.scrollTop || e.scrollLeft)) inner = true;
-  }
-  let shift = 0;
-  if (float) {
-    if (css(float).position === 'fixed') shift = sy;
-    else { const a = float.getBoundingClientRect().top, was = float.style.cssText; float.style.setProperty('position', 'static', 'important'); const b = float.getBoundingClientRect().top; float.style.cssText = was; shift = a - b; if (Math.abs(shift) < 1) float = null; }
-  }
-  const crop = float ? (() => { const H = Math.min(vh, 640), y = clamp(s.y + sy - H / 2, sy, sy + vh - H); return {y:Math.floor(y), h:Math.ceil(Math.min(H, docH - y))}; })() : cropFor(s.el, s.y + sy, docH, vh);
-  // Give pictures in this section a moment to arrive.
-  const pics = [...doc.images].filter(i => { const r = i.getBoundingClientRect(); return !i.complete && r.bottom + sy > crop.y && r.top + sy < crop.y + crop.h; });
-  if (pics.length) await Promise.race([Promise.all(pics.map(i => i.decode().catch(() => {}))), sleep(3000)]);
-  // Skip the insides of blocks far from the section. Keeps big pages fast without moving anything.
-  const far = new Map(), top = crop.y - sy - 300, bot = crop.y - sy + crop.h + 300;
-  const isFar = e => {
-    if (far.has(e)) return far.get(e);
-    let f = false;
-    if (e.nodeType === 1 && e !== root && e !== doc.body && !e.contains(s.el)) {
-      const r = e.getBoundingClientRect(), c = css(e);
-      if (r.width && !/inline$|contents|table/.test(c.display) && e.scrollHeight <= r.height + 40) {
-        if (r.top > bot) f = true;
-        else if (r.bottom < top) f = /flex|grid|flow-root/.test(c.display) || c.overflowY !== 'visible' || (parseFloat(c.paddingTop) > 0 && parseFloat(c.paddingBottom) > 0);
-      }
-    }
-    far.set(e, f); return f;
-  };
-  let failed = 0;
-  // Pictures outside the section are not fetched.
-  const near = new Set(), away = new Set();
-  for (const i of doc.images) { const b = i.getBoundingClientRect(); (b.bottom > top && b.top < bot ? near : away).add(i.currentSrc || i.src); }
-  const grab = async url => {
-    if (/^(data|blob):/.test(url)) return false;
-    if (away.has(url) && !near.has(url)) return GRAY;
-    for (const cache of ['default', 'reload']) try {
-      const r = await fetch(url, {cache, signal:AbortSignal.timeout(8000)}); if (!r.ok) continue;
-      const b = await r.blob(); return await new Promise((ok, bad) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = bad; f.readAsDataURL(b); });
-    } catch {}
-    failed++; return GRAY;
-  };
-  const bg = [css(doc.body).backgroundColor, css(root).backgroundColor].find(c => !/^(transparent|rgba\(.*, 0\))$/.test(c)) || '#ffffff';
-  const k = VIEWS[n.viewport].shot;
-  if (float) float.setAttribute('data-ssr-float', '');
-  let canvas;
-  try {
-    canvas = await lib.domToCanvas(root, {
-      width:W, height:crop.h, scale:k, backgroundColor:bg, timeout:9000, fetchFn:grab,
-      style:{height:docH + 'px', maxHeight:'none', overflow:'visible', transform:`translate(0px, ${-(crop.y - (inner ? sy : 0))}px)`, transformOrigin:'0 0', scrollBehavior:'auto'},
-      features:{restoreScrollPosition:inner, copyScrollbar:false},
-      filter(x) {
-        if (x.nodeType === 1) {
-          if (/^(head|script|style|link|noscript|template)$/i.test(x.localName)) return false;
-          if (x !== float && css(x).position === 'fixed') { const r = x.getBoundingClientRect(); if (float || crop.y > 60 || r.top > 60 || r.height > vh * .5) return false; }
-        }
-        return !(x.parentElement && isFar(x.parentElement));
-      },
-      onCloneEachNode(c) { if (float && c.nodeType === 1 && c.hasAttribute('data-ssr-float')) { if (c.style.position === 'fixed') c.style.marginTop = (parseFloat(c.style.marginTop) || 0) + shift + 'px'; else { c.style.position = 'relative'; c.style.inset = 'auto'; c.style.top = shift + 'px'; } } }
-    });
-  } finally { float?.removeAttribute('data-ssr-float'); }
-  s = spot(n);
-  const r = s.r, y0 = crop.y - win.scrollY;
-  return {canvas, k, x:s.x, y:s.y - y0, box:r && r.height < crop.h * .92 && r.width < W * .97 ? {x:r.left, y:r.top - y0, w:r.width, h:r.height} : null, failed};
-};
-
-/* Screen capture, for live URLs the browser will not let us read */
-const stopStream = () => { stream?.getTracks().forEach(t => t.stop()); stream = null; video?.remove(); video = null; notice(); };
-const startStream = async why => {
-  if (stream?.getVideoTracks()[0]?.readyState === 'live') return true;
-  if (!navigator.mediaDevices?.getDisplayMedia) { toast('This browser cannot capture the screen here. Upload the HTML file for instant screenshots.', 'Upload', () => openAdd('file')); return false; }
-  if (!await ask('Capture this screen', why + ' Press Capture, then choose this tab. For instant section screenshots next time, upload the HTML file.', 'Capture')) return false;
-  try {
-    stream = await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'browser', frameRate:30}, audio:false, preferCurrentTab:true, selfBrowserSurface:'include', surfaceSwitching:'exclude'});
-  } catch (e) { toast(e.name === 'NotAllowedError' ? 'Screen capture was not allowed, so no screenshot was taken.' : 'Screen capture is not available here. Upload the HTML file instead.'); return false; }
-  stream.getVideoTracks()[0].onended = stopStream;
-  video = h('video', {muted:true, playsInline:true, autoplay:true, srcObject:stream, style:'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none'});
-  document.body.append(video); video.play().catch(() => {});
-  notice(); return true;
-};
-const captureScreen = async n => {
-  await reveal(n); $('ask').close();
-  document.body.classList.add('shooting');
-  const v = video;
-  // A still page sends no new frames, so this tiny blinking dot in the top corner forces them.
-  const dot = h('i', {style:'position:fixed;right:0;top:0;width:2px;height:2px;z-index:99'}); document.body.append(dot);
-  const blink = setInterval(() => dot.style.background = dot.style.background === 'red' ? 'blue' : 'red', 30);
-  try {
-    await sleep(500);
-    for (let i = 0; i < 40 && !v.videoWidth; i++) await sleep(100);
-    if (!v.videoWidth) { stopStream(); throw Error('The screen capture sent no picture. Try again.'); }
-    if (v.requestVideoFrameCallback) await Promise.race([new Promise(r => v.requestVideoFrameCallback(r)), sleep(400)]);
-    const a = $('view').getBoundingClientRect(), b = $('stage').getBoundingClientRect();
-    const L = Math.max(a.left, b.left), T = Math.max(a.top, b.top), R = Math.min(a.right, b.right), B = Math.min(a.bottom, b.bottom);
-    const kind = stream.getVideoTracks()[0].getSettings().displaySurface;
-    let ox = 0, oy = 0, vw = innerWidth, vh = innerHeight;
-    if (kind === 'window') { ox = (outerWidth - innerWidth) / 2; oy = outerHeight - innerHeight - ox; vw = outerWidth; vh = outerHeight; }
-    if (kind === 'monitor') { ox = screenX - (screen.availLeft || 0) + (outerWidth - innerWidth) / 2; oy = screenY + outerHeight - innerHeight; vw = screen.width; vh = screen.height; }
-    if (kind !== 'monitor' && Math.abs(v.videoWidth / v.videoHeight - vw / vh) > .04) { stopStream(); throw Error('That was a different tab. Try again and choose this tab.'); }
-    const q = v.videoWidth / vw, qy = v.videoHeight / vh, w = R - L, H = B - T;
-    const canvas = h('canvas', {width:Math.round(w * q), height:Math.round(H * qy)});
-    canvas.getContext('2d').drawImage(v, (L + ox) * q, (T + oy) * qy, w * q, H * qy, 0, 0, canvas.width, canvas.height);
-    const c = $('canvas').getBoundingClientRect(), p = spot(n);
-    return {canvas, k:q, x:c.left + p.x * scale - L, y:c.top + p.y * scale - T, box:null, failed:0};
-  } finally { clearInterval(blink); dot.remove(); document.body.classList.remove('shooting'); }
-};
-
-/* Put the comment banner on top and the pin on the spot */
-const compose = async (shot, n) => {
-  const {canvas:src, k} = shot, W = src.width, s = sites.find(x => x.id === n.siteId);
-  await document.fonts?.load('700 20px "Schibsted Grotesk"').catch(() => {});
-  const out = h('canvas'), g = out.getContext('2d'), F = '"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif';
-  const u = Math.max(13.5 * k, (13.5 + W / k * .006) * k), pad = u * 1.1, badge = u * 2, tx = pad + badge + u * .8, tw = W - tx - pad;
-  const wrap = (text, font, max) => {
-    g.font = font; const lines = [];
-    for (const para of text.split('\n')) {
-      let line = '';
-      for (let w of para.split(/\s+/)) {
-        while (g.measureText(w).width > tw) { let i = w.length; while (i > 1 && g.measureText(w.slice(0, i)).width > tw) i--; if (line) { lines.push(line); line = ''; } lines.push(w.slice(0, i)); w = w.slice(i); }
-        const t = line ? line + ' ' + w : w; if (g.measureText(t).width > tw) { lines.push(line); line = w; } else line = t;
-      }
-      lines.push(line);
-    }
-    if (lines.length > max) { lines.length = max; lines[max - 1] += '…'; }
-    return lines;
-  };
-  const big = `600 ${u * 1.12}px ${F}`, small = `400 ${u * .82}px ${F}`;
-  const text = wrap(n.text, big, 22), meta = wrap([s.name, `${VIEWS[n.viewport].name} ${n.width}px`, n.reviewer && 'from ' + n.reviewer, n.status === 'done' && 'Done'].filter(Boolean).join('  |  ') + (n.sel ? '\n' + n.sel : ''), small, 5);
-  const lh = u * 1.5, ml = u * 1.2, bh = Math.round(pad * 2 + Math.max(badge, text.length * lh + u * .35 + meta.length * ml));
-  out.width = W; out.height = bh + src.height;
-  g.fillStyle = '#171513'; g.fillRect(0, 0, W, bh);
-  const color = n.status === 'done' ? '#2f6b46' : '#c8371e';
-  const dot = (x, y, r, ring) => {
-    if (ring) { g.save(); g.shadowColor = '#0009'; g.shadowBlur = r * .6; g.shadowOffsetY = r * .15; g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, r * 1.16, 0, 7); g.fill(); g.restore(); }
-    g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
-    g.fillStyle = '#fff'; g.font = `700 ${r * (n.num > 99 ? .8 : 1.05)}px ${F}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n.num, x, y + r * .06); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-  };
-  dot(pad + badge / 2, pad + badge / 2, badge / 2);
-  let y = pad + lh * .74; g.font = big; g.fillStyle = '#fff'; for (const l of text) { g.fillText(l, tx, y); y += lh; }
-  y += u * .1; g.font = small; g.fillStyle = '#c9c1b8'; for (const l of meta) { g.fillText(l, tx, y); y += ml; }
-  g.drawImage(src, 0, bh);
-  g.save(); g.beginPath(); g.rect(0, bh, W, src.height); g.clip();
-  if (shot.box) { const b = shot.box, o = 4 * k; g.lineWidth = 2 * k; g.strokeStyle = color; g.setLineDash([7 * k, 5 * k]); g.strokeRect(Math.max(k, b.x * k - o), bh + b.y * k - o, Math.min(W - 2 * k, b.w * k + o * 2), b.h * k + o * 2); g.setLineDash([]); }
-  const r = u * .95; dot(clamp(shot.x * k, r * 1.3, W - r * 1.3), bh + clamp(shot.y * k, r * 1.3, src.height - r * 1.3), r, true);
-  g.restore();
-  return new Promise((ok, bad) => out.toBlob(b => b ? ok(b) : bad(Error('The screenshot came out empty.')), 'image/png'));
-};
-
-const saveFile = async (blob, name) => {
-  let d = null; if (window.claude?.use) try { d = await Promise.race([window.claude.use('downloads'), sleep(3000)]); } catch {}
-  if (d) { await d.save({filename:name, data:blob}); return; }
-  const a = h('a', {href:URL.createObjectURL(blob), download:name}); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-};
-const slug = t => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'site';
-let shooting = false;
-const shoot = async (n, how, screen) => {
-  if (shooting) return; shooting = true;
-  const name = `${slug(site().name)}-note-${n.num}-${n.viewport}.png`;
-  let failed = 0;
-  const retry = () => shoot(n, how, true);
-  const save = async (b, msg) => { try { await saveFile(b, name); toast(msg); } catch { toast('The download was cancelled or blocked.'); } };
-  try {
-    const useScreen = screen || !doc;
-    if (useScreen && !await startStream(screen ? 'This uses a picture of your screen instead.' : 'This is a live site on another domain, so the browser will not let this app read it.')) return;
-    selected = n.id;
-    const slow = setTimeout(() => toast('Taking the screenshot…'), 900);
-    const made = (async () => { const shot = useScreen ? await captureScreen(n) : await captureDom(n); failed = shot.failed; return compose(shot, n); })();
-    made.catch(() => {}).then(() => clearTimeout(slow));
-    if (how === 'save') { await save(await made, 'Downloaded PNG!'); }
-    else {
-      let ok = false;
-      try { await navigator.clipboard.write([new ClipboardItem({'image/png':made})]); ok = true; } catch {}
-      if (!ok) { const b = await made; try { await navigator.clipboard.write([new ClipboardItem({'image/png':b})]); ok = true; } catch { await save(b, 'Copying was blocked, so the PNG was downloaded instead.'); } }
-      if (ok) { $('toasts').replaceChildren(); toast('Copied screenshot!'); }
-    }
-    if (failed) toast(`${failed} ${failed === 1 ? 'image' : 'images'} could not be read from another site and show as gray.`, 'Use screen capture', retry);
-  } catch (e) {
-    console.error(e);
-    if (doc && !screen) toast(e?.message && e.name === 'Error' ? e.message : 'This section could not be captured.', 'Use screen capture', retry); else toast(e?.message || 'The screenshot did not work.');
-  } finally { shooting = false; drawList(); }
-};
-
-/* ---------- Adding sites ---------- */
-const addSite = s => { const x = {id:uid(), name:'Site', kind:'html', html:'', url:'', base:'', file:'', tall:false, createdAt:new Date().toISOString(), updatedAt:new Date().toISOString(), htmlAt:new Date().toISOString(), ...s}; sites.push(x); store.put('sites', x); prefs.siteId = x.id; savePrefs(); loadSite(); return x; };
-const titleOf = (html, alt) => (new DOMParser().parseFromString(html, 'text/html').title || alt || 'Untitled site').trim().slice(0, 80);
-const read = (f, as) => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => bad(r.error); r[as](f); });
-// Folds CSS, script, image and font files into the HTML by file name.
-const bundle = async (html, extra) => {
-  const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), names = f => `(?:${esc(f.name)}|${esc(encodeURI(f.name))})`;
-  const css = extra.filter(f => /\.css$/i.test(f.name)), js = extra.filter(f => /\.m?js$/i.test(f.name)), media = extra.filter(f => !css.includes(f) && !js.includes(f));
-  const urls = await Promise.all(media.map(async f => [f, await read(f, 'readAsDataURL')]));
-  const fold = t => { for (const [f, u] of urls) t = t.replace(new RegExp(`(["'(,\\s])(?!https?:|//|data:)[^"'()\\s,]*?(?<![\\w-])${names(f)}(?:[?#][^"'()\\s,]*)?(?=["'),\\s])`, 'g'), (m, q) => q + u); return t; };
-  html = fold(html);
-  for (const f of css) { const t = fold(await read(f, 'readAsText')).replace(/<\/style/gi, '<\\/style'); html = html.replace(new RegExp(`<link\\b[^>]*href=["']?(?!https?:|//)[^"'>\\s]*?(?<![\\w-])${names(f)}[^>]*>`, 'gi'), () => `<style>\n${t}\n</style>`); }
-  for (const f of js) { const u = 'data:text/javascript;base64,' + (await read(f, 'readAsDataURL')).split(',')[1]; html = html.replace(new RegExp(`(<script\\b[^>]*\\ssrc=)["']?(?!https?:|//)[^"'>\\s]*?(?<![\\w-])${names(f)}[^"'>\\s]*["']?`, 'gi'), (m, a) => `${a}"${u}"`); }
-  return html;
-};
-let replacing = null;
-const takeFiles = async list => {
-  const files = [...list], pages = files.filter(f => /\.html?$/i.test(f.name) || f.type === 'text/html'), json = files.filter(f => /\.json$/i.test(f.name)), rest = files.filter(f => !pages.includes(f) && !json.includes(f));
-  const target = replacing; replacing = null;
-  if (!pages.length) { if (json.length) return importJson(json[0]); toast('Pick an HTML file. CSS and images can come with it, but not on their own.'); return; }
-  $('addDlg').close(); $('setDlg').close();
-  try {
-    if (target) {
-      const html = await bundle(await read(pages[0], 'readAsText'), rest);
-      Object.assign(target, {html, kind:'html', file:pages[0].name, htmlAt:new Date().toISOString(), updatedAt:new Date().toISOString()}); store.put('sites', target); loadSite(); toast('New version loaded. Your notes are still here.'); return;
-    }
-    for (const p of pages) { const html = await bundle(await read(p, 'readAsText'), rest); addSite({html, name:titleOf(html, p.name.replace(/\.html?$/i, '')), file:p.name}); }
-  } catch { toast('That file could not be read. Try again.'); }
-};
-const pickFiles = () => { $('files').value = ''; $('files').click(); };
-$('files').onchange = e => takeFiles(e.target.files);
-
-const openAdd = k => {
-  const d = $('addDlg'); if (!d.open) { $('rawhtml').value = $('siteurl').value = $('sitename').value = ''; d.showModal(); }
-  d.dataset.k = k; replacing = null;
-  for (const b of $('kinds').children) b.setAttribute('aria-pressed', b.dataset.k === k);
-  for (const p of d.querySelectorAll('[data-p]')) p.hidden = !p.dataset.p.split(' ').includes(k);
-  ({paste:$('rawhtml'), url:$('siteurl')})[k]?.focus();
-};
-const goAdd = async () => {
-  const k = $('addDlg').dataset.k, name = $('sitename').value.trim();
-  if (k === 'paste') { const html = $('rawhtml').value; if (!html.trim()) { toast('Paste the HTML code first.'); return; } $('addDlg').close(); addSite({html, name:name || titleOf(html, 'Pasted site')}); return; }
-  const url = cleanUrl($('siteurl').value); if (!url) { toast('Enter a full web address, like https://example.com.'); return; }
-  await busy($('addgo'), async () => {
-    // Some hosts, such as GitHub Pages, let us read the page. Then it works like an upload.
-    let html = '';
-    try { const r = await fetch(url, {signal:AbortSignal.timeout(5000)}); if (r.ok && /html/.test(r.headers.get('content-type') || '')) html = await r.text(); } catch {}
-    const words = html.replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-    $('addDlg').close();
-    if (words.length > 300) { addSite({html, url, base:url, name:name || titleOf(html, new URL(url).hostname)}); toast('This site allowed a full copy, so section screenshots work.'); }
-    else addSite({kind:'url', url, name:name || new URL(url).hostname.replace(/^www\./, '')});
-  });
-};
-$('addgo').onclick = goAdd;
-$('addDlg').querySelector('form').onsubmit = e => { if (e.submitter?.value !== 'no') { e.preventDefault(); goAdd(); } };
-for (const id of ['siteurl', 'sitename']) $(id).onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); goAdd(); } };
-for (const b of $('kinds').children) b.onclick = () => openAdd(b.dataset.k);
-$('add').onclick = () => { closePop(); openAdd('file'); };
-$('pick1').onclick = $('pick2').onclick = pickFiles; $('paste1').onclick = () => openAdd('paste'); $('url1').onclick = () => openAdd('url');
-
-const openSettings = () => {
-  closePop(); const s = site(), html = s.kind === 'html';
-  $('setname').value = s.name; $('setbase').value = s.base; $('seturl').value = s.url; $('setbaseL').hidden = !html; $('seturlL').hidden = html;
-  $('replace').textContent = html ? 'Upload a new version' : 'Upload the HTML file'; $('setDlg').returnValue = 'no'; $('setDlg').showModal();
-};
-$('setDlg').onclose = () => {
-  if ($('setDlg').returnValue !== 'ok') return; const s = site(); if (!s) return;
-  const was = s.base + s.url; s.name = $('setname').value.trim() || s.name;
-  if (s.kind === 'html') { const b = cleanUrl($('setbase').value); if ($('setbase').value.trim() && !b) toast('That web address did not look right, so it was not saved.'); else s.base = b; } else s.url = cleanUrl($('seturl').value) || s.url;
-  s.updatedAt = new Date().toISOString(); store.put('sites', s); was !== s.base + s.url ? loadSite() : drawTabs();
-};
-$('replace').onclick = () => { replacing = site(); pickFiles(); };
-$('delsite').onclick = async () => {
-  const s = site(), c = mine().length; $('setDlg').close('no');
-  if (!await ask(`Delete ${s.name}?`, `This removes the site${c ? ` and its ${c} ${c === 1 ? 'note' : 'notes'}` : ''} from this browser. You cannot undo it. Export first if you want a copy.`, 'Delete site')) return;
-  store.del('notes', ...mine().map(n => n.id)); store.del('sites', s.id);
-  notes = notes.filter(n => n.siteId !== s.id); sites = sites.filter(x => x !== s); prefs.siteId = sites[0]?.id || null; savePrefs(); loadSite();
-};
-
-/* ---------- Sharing with the team ---------- */
-$('export').onclick = async () => {
-  closePop();
-  const data = {app:'simple-solutions-site-review', version:1, exportedAt:new Date().toISOString(), exportedBy:prefs.reviewer, sites, notes};
-  const d = new Date(), day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-');
-  try { await saveFile(new Blob([JSON.stringify(data, null, 1)], {type:'application/json'}), `site-review-${day}${prefs.reviewer ? '-' + slug(prefs.reviewer) : ''}.json`); toast(`Exported ${sites.length} ${sites.length === 1 ? 'site' : 'sites'} and ${notes.length} ${notes.length === 1 ? 'note' : 'notes'}.`); } catch { toast('The export was cancelled or blocked.'); }
-};
-$('import').onclick = $('import1').onclick = () => { $('jsonfile').value = ''; $('jsonfile').click(); };
-$('jsonfile').onchange = e => e.target.files[0] && importJson(e.target.files[0]);
-const importJson = async file => {
-  closePop();
-  let d; try { d = JSON.parse(await read(file, 'readAsText')); if (d.app !== 'simple-solutions-site-review' || !Array.isArray(d.sites) || !Array.isArray(d.notes)) throw 0; } catch { toast('That is not a review file from this app.'); return; }
-  const str = (v, m = 5000) => typeof v === 'string' ? v.slice(0, m) : '', num = v => Number.isFinite(v) ? v : 0, date = v => isNaN(Date.parse(v)) ? new Date().toISOString() : new Date(v).toISOString();
-  const map = new Map(); let ns = 0, nn = 0, up = 0, ver = 0, first = null;
-  for (const r of d.sites) {
-    if (!r || typeof r.id !== 'string') continue;
-    const s = {id:str(r.id, 80), name:str(r.name, 80) || 'Untitled site', kind:r.kind === 'url' ? 'url' : 'html', html:str(r.html, 5e7), url:cleanUrl(r.url), base:cleanUrl(r.base), file:str(r.file, 200), tall:!!r.tall, createdAt:date(r.createdAt), updatedAt:date(r.updatedAt), htmlAt:date(r.htmlAt)};
-    if (s.kind === 'url' ? !s.url : !s.html) continue;
-    // Same site: by id, or the same page added separately by a teammate.
-    const have = sites.find(x => x.id === s.id) || sites.find(x => x.kind === s.kind && (s.kind === 'url' ? x.url === s.url : x.html === s.html));
-    if (have) { if (s.htmlAt > have.htmlAt && s.html !== have.html) { Object.assign(have, {html:s.html, kind:s.kind, file:s.file, base:s.base || have.base, htmlAt:s.htmlAt}); ver++; store.put('sites', have); } map.set(s.id, have.id); }
-    else { sites.push(s); store.put('sites', s); map.set(s.id, s.id); ns++; }
-    first ||= map.get(s.id);
-  }
-  for (const r of d.notes) {
-    if (!r || typeof r.id !== 'string' || !map.has(r.siteId) || !str(r.text).trim()) continue;
-    const n = {id:str(r.id, 80), siteId:map.get(r.siteId), num:Math.max(1, Math.round(num(r.num))), text:str(r.text), status:r.status === 'done' ? 'done' : 'open', reviewer:str(r.reviewer, 60), viewport:Object.hasOwn(VIEWS, r.viewport) ? r.viewport : 'desktop', width:num(r.width) || 1440, height:num(r.height) || 900, sel:str(r.sel, 1000), tag:/^[\w-]+$/.test(r.tag) ? r.tag : '', snippet:str(r.snippet, 200), section:str(r.section, 200), fx:num(r.fx), fy:num(r.fy), px:num(r.px), py:num(r.py), tall:!!r.tall, createdAt:date(r.createdAt), updatedAt:date(r.updatedAt)};
-    const have = notes.find(x => x.id === n.id);
-    if (have) { if (n.updatedAt > have.updatedAt) { n.num = have.num; n.siteId = have.siteId; Object.assign(have, n); store.put('notes', have); up++; } continue; }
-    if (notes.some(x => x.siteId === n.siteId && x.num === n.num)) n.num = nextNum(n.siteId);
-    notes.push(n); store.put('notes', n); nn++;
-  }
-  if (!site() || ns) prefs.siteId = first || prefs.siteId; savePrefs(); loadSite();
-  toast([ns && `${ns} new ${ns === 1 ? 'site' : 'sites'}`, `${nn} new ${nn === 1 ? 'note' : 'notes'}`, up && `${up} updated`, ver && 'newer page version'].filter(Boolean).join(', ') + ' imported.', null, null, 5000);
-};
-
-/* ---------- Controls ---------- */
-for (const b of $('modes').children) b.onclick = () => { closePop(); setMode(b.dataset.m); };
-for (const b of $('views').children) b.onclick = () => { closePop(); setView(b.dataset.v); };
-$('reviewer').value = prefs.reviewer; $('reviewer').oninput = e => { prefs.reviewer = e.target.value; savePrefs(); };
-$('sidebtn').onclick = () => { prefs.side = !prefs.side; savePrefs(); drawList(); };
-const keys = e => {
-  if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { pop ? closePop() : setMode('browse'); return; }
-  if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]') || e.target.closest?.('input,textarea,select,[contenteditable]')) return;
-  if (e.key === 'n' || e.key === 'N') setMode('note'); if (e.key === 'b' || e.key === 'B') { closePop(); setMode('browse'); }
-};
-addEventListener('keydown', keys);
-let drags = 0; const over = on => { for (const i of ['drop1', 'drop2']) $(i).classList.toggle('over', on); if (frame) frame.style.pointerEvents = on ? 'none' : ''; };
-addEventListener('dragenter', e => { if (e.dataTransfer?.types.includes('Files')) { drags++; over(true); } });
-addEventListener('dragleave', () => { if (--drags <= 0) { drags = 0; over(false); } });
-addEventListener('dragover', e => e.preventDefault());
-addEventListener('drop', e => { e.preventDefault(); drags = 0; over(false); if (e.dataTransfer.files.length) takeFiles(e.dataTransfer.files); });
-addEventListener('pagehide', () => { if (pop?.text.value.trim()) commit(); });
-document.addEventListener('securitypolicyviolation', e => { if (/^(frame|child|default)-src/.test(e.effectiveDirective) && cross) { frameBlocked = true; notice(); } });
-const stageSize = new ResizeObserver(layout); stageSize.observe($('stage'));
-
-/* ---------- Sample site ---------- */
-const SAMPLE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Oak Hollow Yards (sample)</title><style>
-*{box-sizing:border-box}body{margin:0;font:17px/1.6 Georgia,serif;color:#20301f;background:#fbfaf5}h1,h2,h3{line-height:1.1;margin:0 0 14px}a{color:inherit}
-.nav{position:sticky;top:0;background:#fbfaf5;display:flex;align-items:center;gap:26px;padding:16px 6vw;border-bottom:1px solid #d9dccb;z-index:2}.nav b{font-size:22px;margin-right:auto}.nav a{text-decoration:none}
-.btn{background:#c9702b;color:#fff;border:0;padding:13px 22px;border-radius:4px;font:600 17px Georgia,serif;text-decoration:none;display:inline-block;cursor:pointer}
-.hero{min-height:560px;display:grid;align-content:center;padding:70px 6vw;color:#fff;background:linear-gradient(#0000 55%,#22391f 55.2%),radial-gradient(circle at 78% 30%,#ffe9b0 0 60px,#0000 61px),linear-gradient(#6d9a9a,#dcc79a 55%)}.hero h1{font-size:clamp(38px,6vw,76px);max-width:12ch}.hero p{max-width:44ch;font-size:20px}
-section{padding:80px 6vw}h2{font-size:clamp(30px,4vw,46px)}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:22px}.card{background:#fff;border:1px solid #d9dccb;border-radius:6px;overflow:hidden}.card div{padding:20px}.card svg{display:block;width:100%}
-.steps{background:#22391f;color:#f3f1e2}.steps ol{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:30px;padding:0 0 0 20px;margin:0}form{display:grid;gap:12px;max-width:520px}input,textarea{font:inherit;padding:12px;border:1px solid #a9b096;border-radius:4px;width:100%}footer{background:#162514;color:#cfd6c0;padding:36px 6vw}
-@media(max-width:700px){.nav a:not(.btn){display:none}section{padding:52px 6vw}}</style></head><body>
-<header class="nav"><b>Oak Hollow Yards</b><a href="#services">Services</a><a href="#how">How it works</a><a class="btn" href="#quote">Get a quote</a></header>
-<div class="hero"><h1>A yard you want to be in</h1><p>We plan, plant and look after outdoor spaces across the foothills.</p><p><a class="btn" href="#quote">Book a yard visit</a></p></div>
-<section id="services"><h2>What we do</h2><div class="cards">
-${[['Garden design', '#7d9b5a', '#b5c98d'], ['Patios and paths', '#a78a68', '#d9c6a7'], ['Watering systems', '#4f8088', '#a5c8c9']].map(([t, a, b]) => `<article class="card"><svg viewBox="0 0 300 150"><rect width="300" height="150" fill="${b}"/><path d="M0 110Q80 60 160 100T300 80V150H0Z" fill="${a}"/><circle cx="235" cy="42" r="17" fill="#fff8dd"/></svg><div><h3>${t}</h3><p>Clear plans, tidy work and plants that suit your soil and sun.</p><a href="#quote">Ask about this</a></div></article>`).join('')}</div></section>
-<section class="steps" id="how"><h2>How it works</h2><ol><li><h3>Walk the yard</h3>We listen, measure and take photos.</li><li><h3>See the plan</h3>You get a drawing and a plant list.</li><li><h3>Watch it grow</h3>We build it and check back each season.</li></ol></section>
-<section id="quote"><h2>Tell us about your yard</h2><form><input placeholder="Name" aria-label="Name"><input placeholder="Phone" aria-label="Phone"><textarea rows="4" placeholder="What would you like to change?" aria-label="Message"></textarea><button class="btn">Send request</button></form></section>
-<footer>Oak Hollow Yards is a made-up business for trying this tool.</footer></body></html>`;
-$('demo').onclick = () => {
-  const s = addSite({html:SAMPLE, name:'Oak Hollow Yards (sample)'});
-  const base = {siteId:s.id, viewport:'desktop', width:1440, reviewer:'Sample note', fx:.5, fy:.5};
-  const a = [newNote({...base, num:1, sel:'.hero h1', tag:'h1', snippet:'A yard you want to be in', section:'A yard you want to be in', fx:.95, text:'Make this headline name the service area so local homeowners know they are in the right place.'}),
-    newNote({...base, num:2, sel:'#services > div.cards > article.card:nth-of-type(2) h3', tag:'h3', snippet:'Patios and paths', section:'What we do', fx:.6, text:'Swap the drawing for a real patio photo from a finished job.'})];
-  notes.push(...a); store.put('notes', ...a); drawList(); drawTabs();
-};
-
-/* ---------- Start ---------- */
-(async () => {
-  let warn = false;
-  try { await store.open(); [sites, notes] = await Promise.all([store.all('sites'), store.all('notes')]); navigator.storage?.persist?.().catch(() => {}); } catch { warn = true; }
-  sites.sort((a, b) => a.createdAt < b.createdAt ? -1 : 1);
-  if (!site()) prefs.siteId = sites[0]?.id || null;
-  loadSite(); tick();
-  if (warn) toast('This browser is blocking storage, so work will not survive a reload. Export before you close.', null, null, 9000);
-  (window.requestIdleCallback || setTimeout)(() => loadEngine().catch(() => {}));
-})();
-}
-</script>
+<script src="app.js"></script>
 </body>
 </html>
